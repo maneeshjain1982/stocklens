@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>StockLens</title>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts@3.44.0/dist/apexcharts.min.js"></script>
+<style>
+/* ════════════════════════════════════════════════════════════════
+   BASE
+════════════════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f6f9;--white:#ffffff;--border:#e1e6ef;
+  --navy:#1a2332;--navy2:#243044;
+  --blue:#2563eb;--blue-lt:#dbeafe;
+  --green:#16a34a;--green-lt:#dcfce7;
+  --red:#dc2626;--red-lt:#fee2e2;
+  --yellow:#d97706;--yellow-lt:#fef3c7;
+  --text:#1e293b;--text2:#475569;--muted:#94a3b8;
+  --radius:8px;--shadow:0 1px 4px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.5}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+a{color:var(--blue);text-decoration:none}
+/* ════════════════════════════════════════════════════════════════
+   NAVBAR
+════════════════════════════════════════════════════════════════ */
+nav{
+  position:sticky;top:0;z-index:200;
+  background:var(--navy);
+  height:56px;padding:0 24px;
+  display:flex;align-items:center;gap:20px;
+  box-shadow:0 2px 8px rgba(0,0,0,.3);
+}
+.logo{
+  font-size:18px;font-weight:800;color:#fff;white-space:nowrap;
+  display:flex;align-items:center;gap:8px;
+}
+.logo span{
+  background:linear-gradient(135deg,#60a5fa,#34d399);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.search-wrap{position:relative;flex:1;max-width:500px}
+.search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none}
+#searchInput{
+  width:100%;background:#2d3f57;border:1px solid #3d5270;
+  color:#e2e8f0;border-radius:6px;padding:8px 12px 8px 38px;
+  font-size:13px;outline:none;transition:.2s;
+}
+#searchInput::placeholder{color:#64748b}
+#searchInput:focus{border-color:#60a5fa;background:#334155;box-shadow:0 0 0 3px rgba(96,165,250,.15)}
+#dropdown{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;
+  background:#1e293b;border:1px solid #334155;border-radius:8px;
+  overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);
+  z-index:300;display:none;max-height:340px;overflow-y:auto;
+}
+.dd-item{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  cursor:pointer;border-bottom:1px solid #1e293b;transition:.15s;
+}
+.dd-item:hover{background:#243044}
+.dd-tick{font-size:11px;font-weight:700;color:#60a5fa;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.25);padding:2px 8px;border-radius:4px;min-width:88px;text-align:center}
+.dd-name{font-size:13px;color:#e2e8f0;flex:1}
+.dd-sec{font-size:11px;color:#64748b;background:#1a2332;padding:1px 7px;border-radius:3px}
+/* ════════════════════════════════════════════════════════════════
+   LANDING
+════════════════════════════════════════════════════════════════ */
+#landing{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-height:calc(100vh - 56px);gap:18px;padding:24px;
+}
+.landing-hero{text-align:center}
+.landing-hero h1{font-size:52px;font-weight:900;color:var(--navy);letter-spacing:-1px}
+.landing-hero h1 span{
+  background:linear-gradient(135deg,#2563eb,#16a34a);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.landing-hero p{color:var(--text2);font-size:16px;margin-top:6px}
+.quick-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:640px}
+.chip{
+  background:#fff;border:1px solid var(--border);border-radius:20px;
+  padding:5px 16px;font-size:12px;font-weight:700;color:var(--blue);
+  cursor:pointer;transition:.15s;box-shadow:var(--shadow);
+}
+.chip:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* ════════════════════════════════════════════════════════════════
+   LOADER
+════════════════════════════════════════════════════════════════ */
+#loader{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 56px);gap:14px}
+.spin{width:44px;height:44px;border:4px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loaderTxt{color:var(--muted);font-size:14px}
+/* ════════════════════════════════════════════════════════════════
+   STOCK PAGE
+════════════════════════════════════════════════════════════════ */
+#stockPage{display:none;animation:fadeUp .35s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* ── Company band ── */
+.co-band{
+  background:var(--navy);color:#fff;
+  padding:18px 24px 14px;
+}
+.co-band-inner{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px}
+.co-left h1{font-size:22px;font-weight:800;color:#fff}
+.co-left .badges{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-weight:700}
+.badge-exch{background:#1d4ed8;color:#bfdbfe}
+.badge-sect{background:#166534;color:#bbf7d0}
+.badge-ind{background:#4c1d95;color:#ddd6fe}
+.co-right{text-align:right}
+.price-main{font-size:34px;font-weight:900;color:#fff;letter-spacing:-.5px}
+.price-chg{font-size:14px;font-weight:700;margin-top:2px}
+.price-chg.pos{color:#4ade80}
+.price-chg.neg{color:#f87171}
+/* 52W range bar */
+.range-wrap{margin-top:8px}
+.range-label{font-size:11px;color:#94a3b8;margin-bottom:4px}
+.range-bar{height:6px;background:#334155;border-radius:3px;position:relative;width:220px;margin-left:auto}
+.range-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#f87171,#4ade80);position:absolute;left:0}
+.range-dot{width:12px;height:12px;background:#fff;border:2px solid var(--blue);border-radius:50%;position:absolute;top:-3px;transform:translateX(-50%);box-shadow:0 0 6px rgba(37,99,235,.6)}
+.range-ends{display:flex;justify-content:space-between;font-size:10px;color:#64748b;margin-top:3px;width:220px;margin-left:auto}
+/* ── Key ratios strip ── */
+.ratios-strip{
+  background:#fff;border-bottom:2px solid var(--border);
+  padding:0 24px;overflow-x:auto;
+  box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+.ratios-inner{max-width:1400px;margin:0 auto;display:flex;gap:0}
+.ratio-item{
+  padding:12px 20px;border-right:1px solid var(--border);
+  white-space:nowrap;cursor:default;transition:.15s;
+  display:flex;flex-direction:column;gap:2px;
+}
+.ratio-item:hover{background:var(--blue-lt)}
+.ratio-item:last-child{border-right:none}
+.ratio-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.ratio-value{font-size:15px;font-weight:800;color:var(--navy)}
+.ratio-hint{font-size:10px;color:var(--muted)}
+/* ── Tabs ── */
+.tabs-bar{
+  background:#fff;border-bottom:2px solid var(--border);
+  padding:0 24px;
+  box-shadow:0 2px 4px rgba(0,0,0,.03);
+}
+.tabs-inner{max-width:1400px;margin:0 auto;display:flex;gap:2px;overflow-x:auto}
+.tab-btn{
+  padding:12px 18px;font-size:13px;font-weight:600;color:var(--text2);
+  border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;
+  transition:.15s;background:none;border-top:none;border-left:none;border-right:none;
+}
+.tab-btn:hover{color:var(--blue)}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+/* ── Main content ── */
+.content-wrap{max-width:1400px;margin:0 auto;padding:20px 24px}
+.tab-panel{display:none;animation:fadeUp .3s ease}
+.tab-panel.active{display:block}
+/* Overview layout */
+.overview-grid{display:grid;grid-template-columns:1fr 340px;gap:20px}
+@media(max-width:1100px){.overview-grid{grid-template-columns:1fr}}
+/* ── Card ── */
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px}
+.card-hd{
+  padding:14px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-hd h3{font-size:13px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px}
+.card-hd h3::before{content:'';display:inline-block;width:3px;height:14px;background:var(--blue);border-radius:2px}
+.card-body{padding:16px 18px}
+/* ── Period + DMA buttons ── */
+.chart-controls{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border)}
+.btn-group{display:flex;gap:4px;flex-wrap:wrap}
+.period-btn,.dma-btn{
+  padding:4px 12px;border-radius:5px;font-size:12px;font-weight:700;
+  cursor:pointer;border:1.5px solid var(--border);background:#fff;color:var(--text2);
+  transition:.15s;
+}
+.period-btn:hover,.dma-btn:hover{border-color:var(--blue);color:var(--blue)}
+.period-btn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.dma-btn.d20.on{background:#f59e0b;color:#fff;border-color:#f59e0b}
+.dma-btn.d50.on{background:#8b5cf6;color:#fff;border-color:#8b5cf6}
+.dma-btn.d200.on{background:#ef4444;color:#fff;border-color:#ef4444}
+/* ── Quarterly table ── */
+.q-table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:8px 12px;text-align:right;border-bottom:2px solid var(--border)}
+th:first-child{text-align:left}
+td{padding:9px 12px;text-align:right;border-bottom:1px solid #f1f5f9;color:var(--text)}
+td:first-child{text-align:left;font-weight:600;color:var(--navy)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f8fafc}
+.cell-pos{color:var(--green);font-weight:700}
+.cell-neg{color:var(--red);font-weight:700}
+.cell-na{color:var(--muted)}
+/* ── Metric panels ── */
+.metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:900px){.metric-grid{grid-template-columns:repeat(2,1fr)}}
+.m-card{
+  background:#f8fafc;border:1px solid var(--border);border-radius:6px;
+  padding:12px 14px;transition:.15s;
+}
+.m-card:hover{border-color:var(--blue);background:#eff6ff;transform:translateY(-1px)}
+.m-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px}
+.m-value{font-size:17px;font-weight:800;color:var(--navy)}
+.m-value.pos{color:var(--green)}
+.m-value.neg{color:var(--red)}
+.m-value.null{color:var(--border);font-size:15px}
+/* ── Sidebar ── */
+.about-text{font-size:13px;color:var(--text2);line-height:1.7;max-height:160px;overflow-y:auto}
+.kv-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9}
+.kv-row:last-child{border-bottom:none}
+.kv-key{font-size:12px;color:var(--muted);font-weight:500}
+.kv-val{font-size:13px;font-weight:700;color:var(--navy)}
+/* ── Peer table ── */
+.peer-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:.15s}
+.peer-row:hover{background:#f8fafc;border-radius:6px;padding-left:8px}
+.peer-row:last-child{border-bottom:none}
+.peer-tick{font-size:12px;font-weight:800;color:var(--blue)}
+.peer-name{font-size:12px;color:var(--text2);flex:1;margin-left:10px}
+.peer-arrow{color:var(--muted);font-size:16px}
+/* ── Error ── */
+#errorBar{display:none;background:#fee2e2;border:1px solid #fca5a5;color:#dc2626;border-radius:8px;padding:12px 18px;margin-bottom:16px}
+
+/* ════════════════════════════════════════════════════════════════
+   ANALYZE BUTTON
+════════════════════════════════════════════════════════════════ */
+#analyzeBtn{
+  display:inline-flex;align-items:center;gap:7px;
+  margin-top:10px;padding:8px 20px;
+  background:linear-gradient(135deg,#7c3aed,#2563eb);
+  color:#fff;border:none;border-radius:7px;
+  font-size:13px;font-weight:700;cursor:pointer;
+  transition:.2s;box-shadow:0 2px 12px rgba(124,58,237,.35);
+  letter-spacing:.3px;
+}
+#analyzeBtn:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(124,58,237,.5)}
+#analyzeBtn:active{transform:translateY(0)}
+#analyzeBtn svg{transition:.2s}
+#analyzeBtn.loading svg{animation:spin .6s linear infinite}
+
+/* ════════════════════════════════════════════════════════════════
+   ANALYSIS DRAWER  (full-screen modal)
+════════════════════════════════════════════════════════════════ */
+#drawerOverlay{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(3px);
+  display:none;opacity:0;transition:opacity .3s;
+}
+#drawerOverlay.open{display:block;opacity:1}
+#drawerPanel{
+  position:fixed;top:0;right:0;bottom:0;z-index:501;
+  width:min(860px,100vw);background:#fff;
+  box-shadow:-6px 0 40px rgba(0,0,0,.2);
+  display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);
+}
+#drawerPanel.open{transform:translateX(0)}
+
+/* Drawer header */
+.dr-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 24px;border-bottom:1px solid var(--border);
+  background:var(--navy);color:#fff;flex-shrink:0;
+}
+.dr-hd-title{font-size:15px;font-weight:800;display:flex;align-items:center;gap:10px}
+.dr-hd-title span{font-size:12px;color:#94a3b8;font-weight:400}
+.dr-close{background:none;border:none;color:#94a3b8;cursor:pointer;font-size:22px;padding:4px 8px;border-radius:4px;transition:.15s}
+.dr-close:hover{background:#334155;color:#fff}
+
+/* Drawer body */
+.dr-body{flex:1;overflow-y:auto;padding:24px}
+
+/* ── Verdict banner ── */
+.verdict-banner{
+  border-radius:10px;padding:20px 24px;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;
+  margin-bottom:24px;color:#fff;
+}
+.vb-left .vb-score{font-size:52px;font-weight:900;line-height:1}
+.vb-left .vb-label{font-size:12px;opacity:.8;margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+.vb-center{text-align:center}
+.vb-verdict{font-size:28px;font-weight:900}
+.vb-horizon{font-size:12px;opacity:.8;margin-top:4px}
+.vb-right{text-align:right}
+.vb-date{font-size:11px;opacity:.7}
+.vb-ticker{font-size:18px;font-weight:800;margin-top:2px}
+
+/* ── Layer score gauges ── */
+.gauges-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+@media(max-width:640px){.gauges-row{grid-template-columns:1fr}}
+.gauge-card{
+  background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+  padding:16px;text-align:center;
+}
+.gauge-card .gc-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px}
+.gauge-card .gc-verdict{font-size:13px;font-weight:800;margin-top:6px}
+.gauge-card .gc-pts{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* ── Layer section ── */
+.layer-section{margin-bottom:28px}
+.layer-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:var(--navy);color:#fff;border-radius:8px 8px 0 0;cursor:pointer;
+  user-select:none;
+}
+.layer-hd-left{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
+.layer-hd-right{display:flex;align-items:center;gap:10px}
+.layer-badge{padding:3px 12px;border-radius:20px;font-size:11px;font-weight:800}
+.layer-score-pill{font-size:13px;font-weight:700;opacity:.9}
+.layer-chevron{transition:transform .25s;font-size:16px}
+.layer-chevron.open{transform:rotate(180deg)}
+.layer-body{border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;overflow:hidden;display:none}
+.layer-body.open{display:block}
+
+/* Breakdown table */
+.breakdown-table{width:100%;border-collapse:collapse;font-size:13px}
+.breakdown-table th{background:#f1f5f9;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:8px 14px;text-align:left;border-bottom:2px solid var(--border)}
+.breakdown-table td{padding:10px 14px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.breakdown-table tr:last-child td{border-bottom:none}
+.breakdown-table tr:hover td{background:#f8fafc}
+.pts-badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-weight:800}
+.pts-full{background:#dcfce7;color:#15803d}
+.pts-half{background:#fef3c7;color:#b45309}
+.pts-zero{background:#fee2e2;color:#dc2626}
+
+/* Pros/Cons */
+.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--border)}
+@media(max-width:640px){.pc-grid{grid-template-columns:1fr}}
+.pc-col{padding:16px 20px}
+.pc-col:first-child{border-right:1px solid var(--border)}
+.pc-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pc-title.pro{color:var(--green)}.pc-title.con{color:var(--red)}
+.pc-item{font-size:12px;color:var(--text2);line-height:1.55;margin-bottom:8px;padding-left:14px;position:relative}
+.pc-item::before{content:'';position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%}
+.pc-item.pro::before{background:var(--green)}.pc-item.con::before{background:var(--red)}
+.pc-item strong{color:var(--navy)}
+
+/* Summary cards */
+.summary-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:24px}
+.sum-card{border-radius:8px;padding:16px 18px;border-left:4px solid}
+.sum-card.why{background:#eff6ff;border-color:var(--blue)}
+.sum-card.risk{background:#fff1f2;border-color:var(--red)}
+.sum-card.watch{background:#f0fdf4;border-color:var(--green)}
+.sum-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.sum-title.why{color:var(--blue)}.sum-title.risk{color:var(--red)}.sum-title.watch{color:var(--green)}
+.sum-body{font-size:13px;color:var(--text2);line-height:1.65}
+.sum-body strong{color:var(--navy)}
+
+/* Drawer loader */
+.dr-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;gap:14px}
+.dr-spinner{width:42px;height:42px;border:4px solid var(--border);border-top-color:#7c3aed;border-radius:50%;animation:spin .7s linear infinite}
+</style>
+</head>
+<body>
+
+<!-- ── NAVBAR ──────────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+    <span>StockLens</span>
+  </div>
+
+  <div class="search-wrap">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input id="searchInput" type="text" placeholder="Search Nifty 50 — company name or ticker…" autocomplete="off" spellcheck="false"/>
+    <div id="dropdown"></div>
+  </div>
+</nav>
+
+<!-- ── LOADER ──────────────────────────────────────────────────────────────── -->
+<div id="loader">
+  <div class="spin"></div>
+  <div id="loaderTxt">Fetching data…</div>
+</div>
+
+<!-- ── LANDING ─────────────────────────────────────────────────────────────── -->
+<div id="landing">
+  <div class="landing-hero">
+    <h1>Fundamental Analysis<br><span>Simplified.</span></h1>
+    <p>Deep-dive into Nifty 50 stocks — 5-year charts, DMA overlays, quarterly results &amp; more.</p>
+  </div>
+  <div class="quick-label">Popular Stocks</div>
+  <div class="chips" id="quickChips"></div>
+</div>
+
+<!-- ── STOCK PAGE ───────────────────────────────────────────────────────────── -->
+<div id="stockPage">
+
+  <!-- Error -->
+  <div style="max-width:1400px;margin:0 auto;padding:0 24px"><div id="errorBar"></div></div>
+
+  <!-- Company band -->
+  <div class="co-band">
+    <div class="co-band-inner">
+      <div class="co-left">
+        <h1 id="coName">—</h1>
+        <div class="badges" id="coBadges"></div>
+        <button id="analyzeBtn" onclick="openAnalyzer()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          Run Investment Analysis
+        </button>
+      </div>
+      <div class="co-right">
+        <div class="price-main" id="coPrice">—</div>
+        <div class="price-chg" id="coChg"></div>
+        <div class="range-wrap" id="coRange"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ratios strip -->
+  <div class="ratios-strip"><div class="ratios-inner" id="ratiosRow"></div></div>
+
+  <!-- Tabs bar -->
+  <div class="tabs-bar">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="valuation">Valuation</button>
+      <button class="tab-btn" data-tab="profitability">Profitability</button>
+      <button class="tab-btn" data-tab="growth">Growth</button>
+      <button class="tab-btn" data-tab="solvency">Solvency</button>
+      <button class="tab-btn" data-tab="dividends">Dividends</button>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content-wrap">
+
+    <!-- ── Overview ── -->
+    <div class="tab-panel active" id="tab-overview">
+      <div class="overview-grid">
+
+        <!-- Left column -->
+        <div>
+          <!-- Chart card -->
+          <div class="card">
+            <div class="card-hd">
+              <h3>Price Chart</h3>
+            </div>
+            <div class="chart-controls">
+              <div class="btn-group" id="periodBtns">
+                <button class="period-btn" data-period="1D">1D</button>
+                <button class="period-btn" data-period="1W">1W</button>
+                <button class="period-btn" data-days="30">1M</button>
+                <button class="period-btn" data-days="90">3M</button>
+                <button class="period-btn" data-days="182">6M</button>
+                <button class="period-btn" data-days="365">1Y</button>
+                <button class="period-btn" data-days="1095">3Y</button>
+                <button class="period-btn active" data-days="1825">5Y</button>
+              </div>
+              <div class="btn-group" id="dmaControls">
+                <button class="dma-btn d20" id="btn20">20 DMA</button>
+                <button class="dma-btn d50" id="btn50">50 DMA</button>
+                <button class="dma-btn d200 on" id="btn200">200 DMA</button>
+              </div>
+            </div>
+            <div style="padding:8px 10px 4px">
+              <div id="priceChart"></div>
+              <div id="volumeChart" style="margin-top:2px"></div>
+            </div>
+          </div>
+
+          <!-- Quarterly results -->
+          <div class="card" id="quarterlyCard">
+            <div class="card-hd"><h3>Quarterly Results <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:8px">₹ in Crores</span></h3></div>
+            <div class="card-body q-table-wrap" id="quarterlyBody"></div>
+          </div>
+        </div>
+
+        <!-- Right sidebar -->
+        <div>
+          <!-- About -->
+          <div class="card">
+            <div class="card-hd"><h3>About</h3></div>
+            <div class="card-body">
+              <p class="about-text" id="aboutText"></p>
+            </div>
+          </div>
+
+          <!-- Key ratios (sidebar) -->
+          <div class="card">
+            <div class="card-hd"><h3>Key Metrics</h3></div>
+            <div class="card-body" id="sidebarKV"></div>
+          </div>
+
+          <!-- Peers -->
+          <div class="card" id="peersCard">
+            <div class="card-hd"><h3>Nifty 50 Peers</h3></div>
+            <div class="card-body" id="peersBody"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Metric tabs ── -->
+    <div class="tab-panel" id="tab-valuation">
+      <div class="card"><div class="card-hd"><h3>Valuation Ratios</h3></div>
+      <div class="card-body"><div class="metric-grid" id="mg-Valuation"></div></div></div>
+    </div>
+    <div class="tab-panel" id="tab-profitability">
+      <div class="card"><div class="card-hd"><h3>Profitability</h3></div>
+      <div class="card-body"><div class="metric-grid" id="mg-Profitability"></div></div></div>
+    </div>
+    <div class="tab-panel" id="tab-growth">
+      <div class="card"><div class="card-hd"><h3>Growth Metrics</h3></div>
+      <div class="card-body"><div class="metric-grid" id="mg-Growth"></div></div></div>
+    </div>
+    <div class="tab-panel" id="tab-solvency">
+      <div class="card"><div class="card-hd"><h3>Solvency &amp; Liquidity</h3></div>
+      <div class="card-body"><div class="metric-grid" id="mg-Solvency"></div></div></div>
+    </div>
+    <div class="tab-panel" id="tab-dividends">
+      <div class="card"><div class="card-hd"><h3>Dividends &amp; Ownership</h3></div>
+      <div class="card-body"><div class="metric-grid" id="mg-Dividends"></div></div></div>
+    </div>
+
+  </div><!-- /content-wrap -->
+</div><!-- /stockPage -->
+
+<!-- ════════════════════════════════════════════════════════════════
+     ANALYSIS DRAWER
+════════════════════════════════════════════════════════════════ -->
+<div id="drawerOverlay" onclick="closeDrawer()"></div>
+<div id="drawerPanel">
+  <div class="dr-hd">
+    <div class="dr-hd-title">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Investment Analysis
+      <span id="drTitleSub">3-Layer Strategy Model</span>
+    </div>
+    <button class="dr-close" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="dr-body" id="drawerBody">
+    <div class="dr-loader" id="drLoader">
+      <div class="dr-spinner"></div>
+      <div style="color:var(--muted);font-size:14px">Running 3-Layer analysis…</div>
+    </div>
+    <div id="drContent" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════════════════ -->
+<script>
+/* ── State ─────────────────────────────────────────────────────────────────── */
+let D = null; // current stock data
+let priceChart = null, volChart = null;
+let dmaState = {20:false, 50:false, 200:true};
+let currentDays = 1825;
+let chartMode = 'daily'; // 'daily' | 'intraday'
+
+/* ── Popular chips ──────────────────────────────────────────────────────────── */
+['TCS.NS','RELIANCE.NS','HDFCBANK.NS','INFY.NS',
+ 'ICICIBANK.NS','BAJFINANCE.NS','SBIN.NS','BHARTIARTL.NS',
+ 'WIPRO.NS','TITAN.NS'].forEach(t=>{
+  const c=document.createElement('div');
+  c.className='chip';c.textContent=t.replace('.NS','');
+  c.onclick=()=>loadStock(t);
+  document.getElementById('quickChips').appendChild(c);
+});
+
+/* ── Search ─────────────────────────────────────────────────────────────────── */
+const inp=document.getElementById('searchInput');
+const dd =document.getElementById('dropdown');
+let dbt;
+inp.addEventListener('input',()=>{clearTimeout(dbt);dbt=setTimeout(fetchDD,160)});
+inp.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=inp.value.trim().toUpperCase();if(v){dd.style.display='none';loadStock(v)}}
+  if(e.key==='Escape')dd.style.display='none';
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))dd.style.display='none'});
+
+async function fetchDD(){
+  const q=inp.value.trim();
+  const r=await fetch('/api/search?q='+encodeURIComponent(q));
+  const rows=await r.json();
+  if(!rows.length){dd.style.display='none';return}
+  dd.innerHTML=rows.map(r=>`
+    <div class="dd-item" onclick="pickStock('${r.ticker}','${r.name.replace(/'/g,"\\'")}')">
+      <span class="dd-tick">${r.ticker}</span>
+      <span class="dd-name">${r.name}</span>
+      <span class="dd-sec">${r.sector}</span>
+    </div>`).join('');
+  dd.style.display='block';
+}
+fetchDD();
+
+function pickStock(t,n){inp.value=n;dd.style.display='none';loadStock(t)}
+
+/* ── Load ───────────────────────────────────────────────────────────────────── */
+async function loadStock(ticker){
+  currentTicker = ticker;
+  showLoader('Loading '+ticker+'…');
+  try{
+    const r=await fetch('/api/stock/'+encodeURIComponent(ticker));
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'Unknown error');
+    D=j.data;
+
+    // Render all non-chart content first
+    renderHeader(D);
+    renderRatios(D.ratios);
+    renderQuarterly(D.quarterly);
+    renderSidebar(D);
+    renderMetricGrids(D.metrics);
+
+    // Reset tabs
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelector('[data-tab="overview"]').classList.add('active');
+    document.getElementById('tab-overview').classList.add('active');
+
+    // *** SHOW PAGE BEFORE chart render ***
+    // ApexCharts needs a visible container to calculate dimensions.
+    // Rendering into display:none gives zero width → chart fails silently.
+    showPage();
+
+    await renderChart(D);   // now container is visible & has real dimensions
+  }catch(err){showErr('Could not load '+ticker+': '+err.message)}
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────────── */
+function renderHeader(d){
+  document.getElementById('coName').textContent=d.name;
+  document.getElementById('coBadges').innerHTML=
+    `<span class="badge badge-exch">${d.exchange}</span>
+     <span class="badge badge-sect">${d.sector}</span>
+     <span class="badge badge-ind">${d.industry}</span>`;
+
+  const p=d.price?'₹'+parseFloat(d.price).toLocaleString('en-IN',{minimumFractionDigits:2}):'—';
+  document.getElementById('coPrice').textContent=p;
+
+  const chg=d.change_pct;
+  const el=document.getElementById('coChg');
+  if(chg!=null){
+    el.textContent=(chg>=0?'▲ +':'▼ ')+chg.toFixed(2)+'% today';
+    el.className='price-chg '+(chg>=0?'pos':'neg');
+  }else el.textContent='';
+
+  const rw=document.getElementById('coRange');
+  if(d.week52_pos!=null && d.week52_low && d.week52_high){
+    const pos=Math.min(100,Math.max(0,d.week52_pos));
+    rw.innerHTML=`
+      <div class="range-label">52W Low ↔ High</div>
+      <div class="range-bar">
+        <div class="range-fill" style="width:${pos}%"></div>
+        <div class="range-dot" style="left:${pos}%"></div>
+      </div>
+      <div class="range-ends"><span>₹${d.week52_low.toLocaleString('en-IN')}</span><span>₹${d.week52_high.toLocaleString('en-IN')}</span></div>`;
+  }else rw.innerHTML='';
+}
+
+/* ── Ratios strip ───────────────────────────────────────────────────────────── */
+function renderRatios(ratios){
+  document.getElementById('ratiosRow').innerHTML=ratios.map(r=>`
+    <div class="ratio-item">
+      <div class="ratio-label">${r.label}</div>
+      <div class="ratio-value">${r.value??'—'}</div>
+      ${r.hint?`<div class="ratio-hint">${r.hint}</div>`:''}
+    </div>`).join('');
+}
+
+/* ── ApexCharts ─────────────────────────────────────────────────────────────── */
+async function renderChart(d){                     // FIX: async
+  chartMode='daily';
+  document.getElementById('dmaControls').style.visibility='visible';
+  // Restore active period button to match currentDays
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.period-btn[data-days="${currentDays}"]`)?.classList.add('active');
+  if(priceChart){priceChart.destroy();priceChart=null}
+  if(volChart){volChart.destroy();volChart=null}
+
+  const now=Date.now();
+  const minTs=now-currentDays*864e5;
+
+  // Colors for each series
+  const colors=['#1e293b','#f59e0b','#8b5cf6','#ef4444'];
+
+  priceChart=new ApexCharts(document.getElementById('priceChart'),{
+    chart:{type:'candlestick',height:360,background:'transparent',
+           toolbar:{show:true,tools:{download:false,selection:true,zoom:true,zoomin:true,zoomout:true,pan:true}},
+           animations:{enabled:false},
+           id:'priceChart'},
+    series:[
+      {name:'Price',  type:'candlestick',data:d.candles},
+      {name:'20 DMA', type:'line',       data:d.dma20},
+      {name:'50 DMA', type:'line',       data:d.dma50},
+      {name:'200 DMA',type:'line',       data:d.dma200},
+    ],
+    xaxis:{type:'datetime',min:minTs,
+           labels:{datetimeUTC:false,style:{colors:'#64748b',fontSize:'11px'}},
+           axisBorder:{show:false},axisTicks:{color:'#e1e6ef'}},
+    yaxis:{labels:{
+      formatter:v=>'₹'+v.toLocaleString('en-IN',{maximumFractionDigits:0}),
+      style:{colors:'#64748b',fontSize:'11px'}},
+      tooltip:{enabled:true}},
+    grid:{borderColor:'#f1f5f9',strokeDashArray:3},
+    plotOptions:{candlestick:{colors:{upward:'#16a34a',downward:'#dc2626'},wick:{useFillColor:true}}},
+    stroke:{width:[1,1.5,1.5,1.5],curve:'smooth',dashArray:[0,0,4,8]},
+    colors:colors,
+    legend:{show:false},
+    tooltip:{theme:'light',shared:false,x:{format:'dd MMM yyyy'}},
+    theme:{mode:'light'},
+  });
+  await priceChart.render();                       // FIX: await before hideSeries
+
+  // Apply initial DMA visibility — safe now that chart is rendered
+  applyDMAState();
+
+  volChart=new ApexCharts(document.getElementById('volumeChart'),{
+    chart:{type:'bar',height:90,background:'transparent',
+           toolbar:{show:false},animations:{enabled:false},
+           id:'volumeChart',brush:{target:'priceChart',enabled:true}},
+    series:[{name:'Volume',data:d.volumes}],
+    xaxis:{type:'datetime',min:minTs,labels:{show:false},axisBorder:{show:false},axisTicks:{show:false}},
+    yaxis:{labels:{formatter:v=>v>=1e7?(v/1e7).toFixed(1)+'Cr':(v/1e5).toFixed(0)+'L',
+                   style:{colors:'#94a3b8',fontSize:'10px'}}},
+    grid:{borderColor:'#f1f5f9',strokeDashArray:3},
+    colors:['#93c5fd'],
+    plotOptions:{bar:{columnWidth:'80%'}},
+    dataLabels:{enabled:false},
+    tooltip:{theme:'light',x:{format:'dd MMM yyyy'}},
+    selection:{enabled:false},
+    theme:{mode:'light'},
+  });
+  await volChart.render();                         // FIX: await
+}
+
+/* ── Intraday chart (1D / 1W) ───────────────────────────────────────────────── */
+async function renderIntradayChart(candles, volumes, period){
+  if(priceChart){priceChart.destroy();priceChart=null}
+  if(volChart){volChart.destroy();volChart=null}
+  const xFmt = period==='1D' ? 'HH:mm' : 'dd MMM HH:mm';
+  const ttFmt = period==='1D' ? 'HH:mm dd MMM yyyy' : 'dd MMM yyyy HH:mm';
+  priceChart=new ApexCharts(document.getElementById('priceChart'),{
+    chart:{type:'candlestick',height:360,background:'transparent',
+           toolbar:{show:true,tools:{download:false,selection:true,zoom:true,zoomin:true,zoomout:true,pan:true}},
+           animations:{enabled:false},id:'priceChart'},
+    series:[{name:'Price',type:'candlestick',data:candles}],
+    xaxis:{type:'datetime',labels:{datetimeUTC:false,format:xFmt,style:{colors:'#64748b',fontSize:'11px'}},
+           axisBorder:{show:false},axisTicks:{color:'#e1e6ef'}},
+    yaxis:{labels:{formatter:v=>'₹'+v.toLocaleString('en-IN',{maximumFractionDigits:0}),
+                   style:{colors:'#64748b',fontSize:'11px'}},tooltip:{enabled:true}},
+    grid:{borderColor:'#f1f5f9',strokeDashArray:3},
+    plotOptions:{candlestick:{colors:{upward:'#16a34a',downward:'#dc2626'},wick:{useFillColor:true}}},
+    stroke:{width:[1],curve:'smooth'},
+    colors:['#1e293b'],
+    legend:{show:false},
+    tooltip:{theme:'light',shared:false,x:{format:ttFmt}},
+    theme:{mode:'light'},
+  });
+  await priceChart.render();
+  volChart=new ApexCharts(document.getElementById('volumeChart'),{
+    chart:{type:'bar',height:90,background:'transparent',toolbar:{show:false},animations:{enabled:false},
+           id:'volumeChart',brush:{target:'priceChart',enabled:true}},
+    series:[{name:'Volume',data:volumes}],
+    xaxis:{type:'datetime',labels:{show:false},axisBorder:{show:false},axisTicks:{show:false}},
+    yaxis:{labels:{formatter:v=>v>=1e7?(v/1e7).toFixed(1)+'Cr':(v/1e5).toFixed(0)+'L',
+                   style:{colors:'#94a3b8',fontSize:'10px'}}},
+    grid:{borderColor:'#f1f5f9',strokeDashArray:3},
+    colors:['#93c5fd'],
+    plotOptions:{bar:{columnWidth:'80%'}},
+    dataLabels:{enabled:false},
+    tooltip:{theme:'light',x:{format:ttFmt}},
+    theme:{mode:'light'},
+  });
+  await volChart.render();
+}
+
+/* ── Period buttons ─────────────────────────────────────────────────────────── */
+document.getElementById('periodBtns').addEventListener('click',e=>{
+  const btn=e.target.closest('.period-btn');
+  if(!btn)return;
+  document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const period=btn.dataset.period;
+  if(period==='1D'||period==='1W'){
+    if(!D){alert('Please load a stock first.');btn.classList.remove('active');return;}
+    const candles=period==='1D'?D.candles_1d:D.candles_1w;
+    const volumes=period==='1D'?D.volumes_1d:D.volumes_1w;
+    if(!candles||!candles.length){
+      btn.classList.remove('active');
+      document.querySelector(`.period-btn[data-days="${currentDays}"]`)?.classList.add('active');
+      alert('Intraday data not available for this stock.');return;
+    }
+    chartMode='intraday';
+    document.getElementById('dmaControls').style.visibility='hidden';
+    renderIntradayChart(candles,volumes,period);
+  }else{
+    const wasIntraday=chartMode==='intraday';
+    chartMode='daily';
+    currentDays=parseInt(btn.dataset.days);
+    document.getElementById('dmaControls').style.visibility='visible';
+    if(wasIntraday){
+      renderChart(D);  // rebuild daily chart (resets active button inside)
+      btn.classList.add('active');  // re-apply after renderChart resets buttons
+    }else{
+      const minTs=Date.now()-currentDays*864e5;
+      if(priceChart) priceChart.updateOptions({xaxis:{min:minTs,max:Date.now()}});
+      if(volChart)   volChart.updateOptions({xaxis:{min:minTs,max:Date.now()}});
+    }
+  }
+});
+
+/* ── DMA toggles ────────────────────────────────────────────────────────────── */
+function applyDMAState(){
+  if(!priceChart)return;
+  Object.entries(dmaState).forEach(([d,on])=>{
+    const name=d+' DMA';
+    if(on) priceChart.showSeries(name); else priceChart.hideSeries(name);
+  });
+}
+
+['btn20','btn50','btn200'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',function(){
+    const d=parseInt(this.className.match(/d(\d+)/)[1]);
+    const cls='d'+d;
+    dmaState[d]=!dmaState[d];
+    this.classList.toggle('on',dmaState[d]);
+    applyDMAState();
+  });
+});
+
+/* ── Quarterly table ─────────────────────────────────────────────────────────── */
+function renderQuarterly(q){
+  const card=document.getElementById('quarterlyCard');
+  const body=document.getElementById('quarterlyBody');
+  if(!q||!q.length){card.style.display='none';return}
+  card.style.display='block';
+
+  const periods=q.map(r=>r.period);
+  const rows=[
+    {label:'Revenue',         key:'revenue',    fmt:n=>n!=null?n.toLocaleString('en-IN',{maximumFractionDigits:2}):'—', pct:false},
+    {label:'Oper. Profit',    key:'op_profit',  fmt:n=>n!=null?n.toLocaleString('en-IN',{maximumFractionDigits:2}):'—', pct:false},
+    {label:'OPM %',           key:'opm_pct',    fmt:n=>n!=null?n.toFixed(1)+'%':'—',  pct:true},
+    {label:'Net Profit',      key:'net_profit', fmt:n=>n!=null?n.toLocaleString('en-IN',{maximumFractionDigits:2}):'—', pct:false},
+    {label:'NPM %',           key:'npm_pct',    fmt:n=>n!=null?n.toFixed(1)+'%':'—',  pct:true},
+    {label:'EPS (₹)',         key:'eps',        fmt:n=>n!=null?n.toFixed(2):'—',       pct:false},
+  ];
+
+  let html='<table><thead><tr><th>Metric</th>'+periods.map(p=>`<th>${p}</th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(row=>{
+    html+=`<tr><td>${row.label}</td>`;
+    q.forEach(r=>{
+      const v=r[row.key];
+      let cls='';
+      if(row.pct&&v!=null) cls=v>=0?'cell-pos':'cell-neg';
+      html+=`<td class="${cls}">${v!=null?row.fmt(v):'<span class="cell-na">—</span>'}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  body.innerHTML=html;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────────── */
+function renderSidebar(d){
+  // About
+  const at=document.getElementById('aboutText');
+  at.textContent=d.about||'No description available.';
+
+  // KV pairs (pick a few from ratios)
+  const kv=document.getElementById('sidebarKV');
+  const pairs=[
+    ['Market Cap', d.ratios.find(r=>r.label==='Market Cap')?.value],
+    ['P/E Ratio',  d.ratios.find(r=>r.label==='Stock P/E')?.value],
+    ['Book Value', d.ratios.find(r=>r.label==='Book Value')?.value],
+    ['Div. Yield', d.ratios.find(r=>r.label==='Div. Yield')?.value],
+    ['ROE',        d.ratios.find(r=>r.label==='ROE')?.value],
+    ['52W Range',  d.ratios.find(r=>r.label==='52W High / Low')?.value],
+  ];
+  kv.innerHTML=pairs.map(([k,v])=>`
+    <div class="kv-row">
+      <span class="kv-key">${k}</span>
+      <span class="kv-val">${v||'—'}</span>
+    </div>`).join('');
+
+  // Peers
+  const pb=document.getElementById('peersBody');
+  if(d.peers&&d.peers.length){
+    pb.innerHTML=d.peers.map(p=>`
+      <div class="peer-row" onclick="loadStock('${p.ticker}')">
+        <span class="peer-tick">${p.ticker}</span>
+        <span class="peer-name">${p.name}</span>
+        <span class="peer-arrow">→</span>
+      </div>`).join('');
+  }else{
+    document.getElementById('peersCard').style.display='none';
+  }
+}
+
+/* ── Metric grids ─────────────────────────────────────────────────────────────── */
+function renderMetricGrids(metrics){
+  Object.entries(metrics).forEach(([sec,items])=>{
+    const el=document.getElementById('mg-'+sec);
+    if(!el)return;
+    el.innerHTML=items.map(item=>{
+      const v=item.value;
+      let cls='';
+      if(item.pct&&typeof v==='number') cls=v>=0?'pos':'neg';
+      if(v===null||v===undefined) cls='null';
+      const disp=v===null||v===undefined?'—':(item.pct&&typeof v==='number'?v+'%':
+                 (typeof v==='number'?v.toLocaleString('en-IN',{maximumFractionDigits:2}):v));
+      return `<div class="m-card">
+        <div class="m-label">${item.label}</div>
+        <div class="m-value ${cls}">${disp}</div>
+      </div>`;
+    }).join('');
+  });
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────────── */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='overview'&&D) setTimeout(()=>renderChart(D),50);  // async ok here
+  });
+});
+
+/* ── UI state helpers ─────────────────────────────────────────────────────────── */
+function showLoader(msg){
+  document.getElementById('landing').style.display='none';
+  document.getElementById('stockPage').style.display='none';
+  document.getElementById('loaderTxt').textContent=msg;
+  document.getElementById('loader').style.display='flex';
+}
+function showPage(){
+  document.getElementById('loader').style.display='none';
+  document.getElementById('errorBar').style.display='none';
+  document.getElementById('stockPage').style.display='block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function showErr(msg){
+  document.getElementById('loader').style.display='none';
+  document.getElementById('stockPage').style.display='none';
+  document.getElementById('landing').style.display='flex';
+  const e=document.getElementById('errorBar');
+  e.textContent='⚠ '+msg;e.style.display='block';
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ANALYSIS DRAWER
+══════════════════════════════════════════════════════════════════════════ */
+let gaugeCharts=[];
+let currentTicker='';   // FIX: set directly inside loadStock above — no override needed
+
+function openDrawer(){
+  document.getElementById('drawerOverlay').classList.add('open');
+  document.getElementById('drawerPanel').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeDrawer(){
+  document.getElementById('drawerOverlay').classList.remove('open');
+  document.getElementById('drawerPanel').classList.remove('open');
+  document.body.style.overflow='';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+
+async function openAnalyzer(){
+  if(!currentTicker){alert('Please load a stock first.');return}
+  const btn=document.getElementById('analyzeBtn');
+  btn.classList.add('loading');
+  btn.disabled=true;
+
+  // Reset drawer
+  document.getElementById('drContent').style.display='none';
+  document.getElementById('drLoader').style.display='flex';
+  document.getElementById('drTitleSub').textContent='3-Layer Strategy Model';
+  gaugeCharts.forEach(c=>c.destroy()); gaugeCharts=[];
+  openDrawer();
+
+  try{
+    const res=await fetch('/api/analyze/'+encodeURIComponent(currentTicker));
+    const json=await res.json();
+    if(!json.ok) throw new Error(json.error||'Analysis failed');
+    renderAnalysis(json.data);
+  }catch(err){
+    document.getElementById('drLoader').innerHTML=
+      `<div style="text-align:center;color:var(--red);padding:40px">
+        <div style="font-size:32px">⚠</div>
+        <div style="font-size:14px;margin-top:10px">${err.message}</div>
+       </div>`;
+  }finally{
+    btn.classList.remove('loading'); btn.disabled=false;
+  }
+}
+
+/* ── Main renderer ─────────────────────────────────────────────────────────── */
+function renderAnalysis(d){
+  const v=d.verdict; const t=d.text; const s=d.stock;
+  const l1=d.layer1; const l2=d.layer2; const l3=d.layer3;
+
+  document.getElementById('drTitleSub').textContent=s.name;
+
+  let html='';
+
+  // ── Verdict banner ──────────────────────────────────────────────────────────
+  html+=`
+  <div class="verdict-banner" style="background:linear-gradient(135deg,${v.color}dd,${v.color}aa)">
+    <div class="vb-left">
+      <div class="vb-score">${v.composite}</div>
+      <div class="vb-label">/ 100 Composite Score</div>
+    </div>
+    <div class="vb-center">
+      <div class="vb-verdict">${v.emoji} ${v.final}</div>
+      <div class="vb-horizon">⏱ ${v.horizon}</div>
+    </div>
+    <div class="vb-right">
+      <div class="vb-date">${new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div>
+      <div class="vb-ticker">${s.ticker}</div>
+      <div style="font-size:11px;opacity:.7;margin-top:3px">${s.sector}</div>
+    </div>
+  </div>`;
+
+  // ── Layer gauge row ─────────────────────────────────────────────────────────
+  html+=`<div class="gauges-row">
+    <div class="gauge-card">
+      <div class="gc-label">Layer 1 — Business Quality</div>
+      <div id="g1" style="min-height:100px"></div>
+      <div class="gc-verdict" style="color:${scoreColor(l1.score_pct)}">${l1.emoji} ${l1.verdict}</div>
+      <div class="gc-pts">${l1.total}/${l1.max} pts</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gc-label">Layer 2 — Valuation</div>
+      <div id="g2" style="min-height:100px"></div>
+      <div class="gc-verdict" style="color:${scoreColor(l2.score_pct)}">${l2.emoji} ${l2.verdict}</div>
+      <div class="gc-pts">${l2.total}/${l2.max} pts</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gc-label">Layer 3 — Trend Timing</div>
+      <div id="g3" style="min-height:100px"></div>
+      <div class="gc-verdict" style="color:${scoreColor(l3.score_pct)}">${l3.emoji} ${l3.verdict}</div>
+      <div class="gc-pts">${l3.total}/${l3.max} pts</div>
+    </div>
+  </div>`;
+
+  // ── Layer 1 ─────────────────────────────────────────────────────────────────
+  html+=layerSection('1','Business Quality (Long-Term Filter)',l1,t.l1_pros,t.l1_cons,true);
+  html+=layerSection('2','Valuation (Medium-Term)',l2,t.l2_pros,t.l2_cons,false);
+  html+=layerSection('3','Trend Timing (Short-Term)',l3,t.l3_pros,t.l3_cons,false);
+
+  // ── Summary ─────────────────────────────────────────────────────────────────
+  html+=`
+  <div class="summary-grid">
+    <div class="sum-card why">
+      <div class="sum-title why">📊 Why ${v.final.split('/')[0].trim()}</div>
+      <div class="sum-body">${mdBold(t.why)}</div>
+    </div>
+    <div class="sum-card risk">
+      <div class="sum-title risk">⚠ Key Risk</div>
+      <div class="sum-body">${mdBold(t.risk)}</div>
+    </div>
+    <div class="sum-card watch">
+      <div class="sum-title watch">👁 Watch For</div>
+      <div class="sum-body">${mdBold(t.watch)}</div>
+    </div>
+  </div>
+  <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:20px;padding-bottom:8px">
+    Analysis generated ${new Date().toLocaleString('en-IN')} · Data via Yahoo Finance · For informational use only · Not SEBI-registered investment advice
+  </div>`;
+
+  // Inject and show
+  const content=document.getElementById('drContent');
+  content.innerHTML=html;
+  document.getElementById('drLoader').style.display='none';
+  content.style.display='block';
+
+  // Render gauges after DOM is ready
+  setTimeout(()=>{
+    renderGauge('g1',l1.score_pct,scoreColor(l1.score_pct));
+    renderGauge('g2',l2.score_pct,scoreColor(l2.score_pct));
+    renderGauge('g3',l3.score_pct,scoreColor(l3.score_pct));
+    // Add toggle for layer sections
+    document.querySelectorAll('.layer-hd').forEach(hd=>{
+      hd.onclick=()=>{
+        const body=hd.nextElementSibling;
+        const chevron=hd.querySelector('.layer-chevron');
+        body.classList.toggle('open');
+        chevron.classList.toggle('open');
+      };
+    });
+    // Open Layer 1 by default
+    document.querySelector('.layer-body')?.classList.add('open');
+    document.querySelector('.layer-chevron')?.classList.add('open');
+  },60);
+}
+
+/* ── Gauge (radialBar) ───────────────────────────────────────────────────────── */
+function renderGauge(id, score, color){
+  const el=document.getElementById(id);
+  if(!el) return;
+  const c=new ApexCharts(el,{
+    chart:{type:'radialBar',height:110,sparkline:{enabled:true},animations:{speed:700}},
+    series:[score],
+    plotOptions:{radialBar:{
+      hollow:{size:'55%'},
+      dataLabels:{
+        name:{show:false},
+        value:{show:true,fontSize:'20px',fontWeight:800,color:'#1e293b',
+               formatter:v=>Math.round(v)+'%',offsetY:6}
+      },
+      track:{background:'#e2e8f0',strokeWidth:'90%'}
+    }},
+    colors:[color],
+    stroke:{lineCap:'round'},
+  });
+  c.render();
+  gaugeCharts.push(c);
+}
+
+/* ── Layer section HTML ──────────────────────────────────────────────────────── */
+function layerSection(num, title, layer, pros, cons, open){
+  const color=scoreColor(layer.score_pct);
+  const badgeBg=layer.score_pct>=70?'#dcfce7':layer.score_pct>=45?'#fef3c7':'#fee2e2';
+  const badgeFg=layer.score_pct>=70?'#15803d':layer.score_pct>=45?'#92400e':'#dc2626';
+
+  let tableRows='';
+  (layer.items||[]).forEach(it=>{
+    const ptsCls=it.pts>=it.max?'pts-full':it.pts>0?'pts-half':'pts-zero';
+    tableRows+=`<tr>
+      <td style="font-weight:700;color:var(--navy)">${it.metric}</td>
+      <td style="font-weight:700">${it.value}</td>
+      <td><span class="pts-badge ${ptsCls}">${it.pts}/${it.max}</span></td>
+      <td style="color:var(--muted);font-size:11px">${it.label}</td>
+      <td style="font-size:11px;color:var(--text2);max-width:220px">${it.context||''}</td>
+    </tr>`;
+  });
+
+  const prosHtml=pros.map(p=>`<div class="pc-item pro">${mdBold(p)}</div>`).join('');
+  const consHtml=cons.map(c=>`<div class="pc-item con">${mdBold(c)}</div>`).join('');
+
+  return `
+  <div class="layer-section">
+    <div class="layer-hd">
+      <div class="layer-hd-left">
+        <div style="width:24px;height:24px;background:rgba(255,255,255,.15);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900">${num}</div>
+        Layer ${num} — ${title}
+      </div>
+      <div class="layer-hd-right">
+        <span class="layer-score-pill">${layer.score_pct}%</span>
+        <span class="layer-badge" style="background:${badgeBg};color:${badgeFg}">${layer.emoji} ${layer.verdict}</span>
+        <span class="layer-chevron">▼</span>
+      </div>
+    </div>
+    <div class="layer-body">
+      <div style="overflow-x:auto">
+        <table class="breakdown-table">
+          <thead><tr><th>Metric</th><th>Value</th><th>Score</th><th>Label</th><th>Context</th></tr></thead>
+          <tbody>${tableRows||'<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">No data available — layer skipped.</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="pc-grid">
+        <div class="pc-col">
+          <div class="pc-title pro">✅ Strengths</div>
+          ${prosHtml}
+        </div>
+        <div class="pc-col">
+          <div class="pc-title con">⚠ Weaknesses</div>
+          ${consHtml}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ── Helpers ─────────────────────────────────────────────────────────────────── */
+function scoreColor(s){
+  if(s>=70) return '#15803d';
+  if(s>=45) return '#ca8a04';
+  return '#dc2626';
+}
+function mdBold(str){
+  return (str||'').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+}
+</script>
+</body>
+</html>
