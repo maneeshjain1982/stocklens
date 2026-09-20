@@ -1,27 +1,17 @@
+# Virtual environment
+venv/
+.venv/
+
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.Python
 *.egg-info/
-dist/
-build/
-.eggs/
 
-# Virtual environments
-venv/
-.venv/
-env/
+# Environment
+.env
 
-# Output files
-stock_data.xlsx
-
-# IDE
+# Editor / OS
 .vscode/
 .idea/
-*.code-workspace
-
-# OS
 .DS_Store
 Thumbs.db

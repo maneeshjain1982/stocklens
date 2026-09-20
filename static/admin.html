@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockLens India — Admin Panel</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────────────── -->
+<header class="site-header" role="banner">
+  <div class="container">
+    <div class="logo-area">
+      <h1 style="display:flex;align-items:center;gap:0.6rem">
+        StockLens India 🇮🇳
+        <span class="badge badge-admin">ADMIN</span>
+      </h1>
+      <p>Stock Data Management Console</p>
+    </div>
+    <nav class="header-nav">
+      <span id="adminUserLabel" class="text-xs text-muted"></span>
+      <a href="/" class="btn btn-secondary btn-sm">← User View</a>
+      <button id="logoutBtn" class="btn btn-danger btn-sm hidden">Logout</button>
+    </nav>
+  </div>
+</header>
+
+<!-- ── Main ────────────────────────────────────────────────────────────────── -->
+<main role="main" style="padding:2rem 0 4rem">
+  <div class="container">
+
+    <!-- ── Bulk Upload Card ───────────────────────────────────────────────── -->
+    <div class="card section-gap">
+      <div class="card-header">
+        <span class="card-title">Bulk JSON Upload</span>
+        <button class="btn btn-secondary btn-sm" id="downloadSampleBtn">⬇ Download Sample JSON</button>
+      </div>
+      <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-label="Drop JSON file here or click to browse">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p>Drop a <strong>.json</strong> file here or <strong>click to browse</strong></p>
+        <p class="text-xs text-muted" style="margin-top:0.3rem">Array of stock objects matching the StockLens schema</p>
+        <input type="file" id="jsonFileInput" accept=".json" style="display:none" aria-label="Select JSON file" />
+      </div>
+      <div id="uploadResult" class="mt-md hidden"></div>
+    </div>
+
+    <!-- ── Stock Table ────────────────────────────────────────────────────── -->
+    <div class="card section-gap">
+      <div class="card-header">
+        <span class="card-title" id="tableTitle">All Stocks</span>
+        <div style="display:flex;gap:0.5rem;align-items:center">
+          <input type="search" id="tableSearch" class="search-input" style="padding:0.4rem 0.7rem;font-size:0.82rem;max-width:220px" placeholder="Filter table..." aria-label="Filter stocks table" />
+          <button class="btn btn-primary btn-sm" id="addStockBtn">+ Add Stock</button>
+        </div>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table" id="adminTable" aria-label="Stocks management table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Company</th>
+              <th>Sector</th>
+              <th>Exchange</th>
+              <th>Market Cap (Cr)</th>
+              <th>Category</th>
+              <th>Last Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody">
+            <tr><td colspan="8"><div class="spinner"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ── Toast Container ──────────────────────────────────────────────────────── -->
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MODALS
+══════════════════════════════════════════════════════════════════════════ -->
+
+<!-- ── Login Modal ───────────────────────────────────────────────────────── -->
+<div id="loginModal" class="modal-overlay open" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <h3 id="loginTitle">Admin Login</h3>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-muted mb-md">Enter your admin credentials to continue.</p>
+      <div class="form-group">
+        <label class="form-label" for="loginUser">Username <span class="required">*</span></label>
+        <input type="text" id="loginUser" class="form-input" autocomplete="username" aria-required="true" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="loginPass">Password <span class="required">*</span></label>
+        <input type="password" id="loginPass" class="form-input" autocomplete="current-password" aria-required="true" />
+      </div>
+      <div id="loginError" class="hidden" style="color:var(--red);font-size:0.82rem;margin-top:0.5rem"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="loginSubmitBtn">Login</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Stock Add/Edit Modal ───────────────────────────────────────────────── -->
+<div id="stockModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stockModalTitle">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-header">
+      <h3 id="stockModalTitle">Add Stock</h3>
+      <button class="close-btn" id="stockModalClose" aria-label="Close dialog">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="stockForm" novalidate>
+
+        <!-- Identity -->
+        <div class="form-section-title">Identity</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_symbol">Symbol <span class="required">*</span></label>
+            <input type="text" id="f_symbol" name="symbol" class="form-input" placeholder="RELIANCE" aria-required="true" />
+            <div class="form-hint">NSE/BSE ticker (will be uppercased)</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_company_name">Company Name <span class="required">*</span></label>
+            <input type="text" id="f_company_name" name="company_name" class="form-input" placeholder="Reliance Industries Ltd" aria-required="true" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_sector">Sector</label>
+            <input type="text" id="f_sector" name="sector" class="form-input" placeholder="Energy" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_industry">Industry</label>
+            <input type="text" id="f_industry" name="industry" class="form-input" placeholder="Oil & Gas" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_exchange">Exchange</label>
+            <select id="f_exchange" name="exchange" class="form-select">
+              <option value="">— select —</option>
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+              <option value="NSE/BSE">NSE/BSE</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_market_cap_category">Market Cap Category</label>
+            <select id="f_market_cap_category" name="market_cap_category" class="form-select">
+              <option value="">— select —</option>
+              <option value="Large-cap">Large-cap</option>
+              <option value="Mid-cap">Mid-cap</option>
+              <option value="Small-cap">Small-cap</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Valuation -->
+        <div class="form-section-title">Valuation Metrics</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_pe_ratio">P/E Ratio</label>
+            <input type="number" step="0.01" id="f_pe_ratio" name="pe_ratio" class="form-input" placeholder="24.5" />
+            <div class="form-hint">Price-to-Earnings ratio</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_pb_ratio">P/B Ratio</label>
+            <input type="number" step="0.01" id="f_pb_ratio" name="pb_ratio" class="form-input" placeholder="2.1" />
+            <div class="form-hint">Price-to-Book ratio</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_ev_ebitda">EV/EBITDA</label>
+            <input type="number" step="0.01" id="f_ev_ebitda" name="ev_ebitda" class="form-input" placeholder="13.2" />
+            <div class="form-hint">Enterprise Value / EBITDA</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_dividend_yield">Dividend Yield (%)</label>
+            <input type="number" step="0.01" id="f_dividend_yield" name="dividend_yield" class="form-input" placeholder="0.4" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_market_cap">Market Cap (₹ Crores)</label>
+            <input type="number" step="0.01" id="f_market_cap" name="market_cap" class="form-input" placeholder="1782000" />
+          </div>
+        </div>
+
+        <!-- Profitability -->
+        <div class="form-section-title">Profitability & Efficiency</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_roe">ROE (%)</label>
+            <input type="number" step="0.01" id="f_roe" name="roe" class="form-input" placeholder="9.8" />
+            <div class="form-hint">Return on Equity</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_roce">ROCE (%)</label>
+            <input type="number" step="0.01" id="f_roce" name="roce" class="form-input" placeholder="10.5" />
+            <div class="form-hint">Return on Capital Employed</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_net_profit_margin">Net Profit Margin (%)</label>
+            <input type="number" step="0.01" id="f_net_profit_margin" name="net_profit_margin" class="form-input" placeholder="7.2" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_operating_profit_margin">Op. Profit Margin / OPM (%)</label>
+            <input type="number" step="0.01" id="f_operating_profit_margin" name="operating_profit_margin" class="form-input" placeholder="16.4" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_inventory_turnover">Inventory Turnover (×)</label>
+            <input type="number" step="0.01" id="f_inventory_turnover" name="inventory_turnover" class="form-input" placeholder="8.3" />
+            <div class="form-hint">Leave blank for banks/NBFCs</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_debtor_days">Debtor Days</label>
+            <input type="number" step="0.01" id="f_debtor_days" name="debtor_days" class="form-input" placeholder="22.1" />
+            <div class="form-hint">Avg. days to collect receivables</div>
+          </div>
+        </div>
+
+        <!-- Solvency -->
+        <div class="form-section-title">Solvency & Financial Health</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_debt_to_equity">Debt / Equity (×)</label>
+            <input type="number" step="0.01" id="f_debt_to_equity" name="debt_to_equity" class="form-input" placeholder="0.42" />
+            <div class="form-hint">Leave blank for banks</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_interest_coverage">Interest Coverage (×)</label>
+            <input type="number" step="0.01" id="f_interest_coverage" name="interest_coverage" class="form-input" placeholder="8.7" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_current_ratio">Current Ratio</label>
+            <input type="number" step="0.01" id="f_current_ratio" name="current_ratio" class="form-input" placeholder="1.35" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_free_cash_flow">Free Cash Flow (₹ Cr)</label>
+            <input type="number" step="0.01" id="f_free_cash_flow" name="free_cash_flow" class="form-input" placeholder="48200" />
+          </div>
+        </div>
+
+        <!-- Shareholding -->
+        <div class="form-section-title">Shareholding & Governance</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_promoter_holding">Promoter Holding (%)</label>
+            <input type="number" step="0.01" id="f_promoter_holding" name="promoter_holding" class="form-input" placeholder="50.3" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_promoter_pledging">Promoter Pledging (%)</label>
+            <input type="number" step="0.01" id="f_promoter_pledging" name="promoter_pledging" class="form-input" placeholder="0.0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_fii_holding">FII Holding (%)</label>
+            <input type="number" step="0.01" id="f_fii_holding" name="fii_holding" class="form-input" placeholder="22.8" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_dii_holding">DII Holding (%)</label>
+            <input type="number" step="0.01" id="f_dii_holding" name="dii_holding" class="form-input" placeholder="11.6" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_public_float">Public Float (%)</label>
+            <input type="number" step="0.01" id="f_public_float" name="public_float" class="form-input" placeholder="15.3" />
+          </div>
+        </div>
+
+        <!-- Growth -->
+        <div class="form-section-title">Growth Metrics</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="f_sales_growth_3yr">Sales Growth 3yr CAGR (%)</label>
+            <input type="number" step="0.01" id="f_sales_growth_3yr" name="sales_growth_3yr" class="form-input" placeholder="12.4" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_sales_growth_5yr">Sales Growth 5yr CAGR (%)</label>
+            <input type="number" step="0.01" id="f_sales_growth_5yr" name="sales_growth_5yr" class="form-input" placeholder="9.8" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_profit_growth_3yr">Profit Growth 3yr CAGR (%)</label>
+            <input type="number" step="0.01" id="f_profit_growth_3yr" name="profit_growth_3yr" class="form-input" placeholder="17.2" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_profit_growth_5yr">Profit Growth 5yr CAGR (%)</label>
+            <input type="number" step="0.01" id="f_profit_growth_5yr" name="profit_growth_5yr" class="form-input" placeholder="13.5" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f_eps_growth_yoy">EPS Growth YoY (%)</label>
+            <input type="number" step="0.01" id="f_eps_growth_yoy" name="eps_growth_yoy" class="form-input" placeholder="19.3" />
+          </div>
+        </div>
+
+        <!-- Qualitative -->
+        <div class="form-section-title">Qualitative Factors</div>
+        <div class="form-group">
+          <label class="form-label" for="f_moat_description">Moat / Competitive Advantage</label>
+          <textarea id="f_moat_description" name="moat_description" class="form-textarea" placeholder="Describe the company's competitive moat..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f_corporate_governance_notes">Corporate Governance Notes</label>
+          <textarea id="f_corporate_governance_notes" name="corporate_governance_notes" class="form-textarea" placeholder="Governance observations, board quality, related-party transactions..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f_govt_policy_exposure">Govt & Policy Exposure</label>
+          <textarea id="f_govt_policy_exposure" name="govt_policy_exposure" class="form-textarea" placeholder="Regulatory risks, govt policy dependencies, PLI schemes..."></textarea>
+        </div>
+
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="stockModalCancel">Cancel</button>
+      <button class="btn btn-primary" id="stockFormSubmit">Save Stock</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirm Modal ───────────────────────────────────────────────── -->
+<div id="deleteModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <h3 id="deleteModalTitle" style="color:var(--red)">Confirm Delete</h3>
+      <button class="close-btn" id="deleteModalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to delete <strong id="deleteSymbolLabel"></strong>? This action cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="deleteCancel">Cancel</button>
+      <button class="btn btn-danger" id="deleteConfirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Admin JS ───────────────────────────────────────────────────────────── -->
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let adminCreds = null;   // { username, password } — kept in memory only
+let allStocks  = [];     // full list from server
+let deleteTarget = null; // symbol pending delete
+
+// ── Toast (shared implementation) ────────────────────────────────────────────
+function showToast(message, type = 'info', duration = 4000) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icons = { success:'✓', error:'✕', info:'ℹ' };
+  toast.innerHTML = `<span style="font-weight:700;font-size:1.1rem">${icons[type]||'ℹ'}</span><span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('hiding');
+    setTimeout(() => toast.remove(), 320);
+  }, duration);
+}
+
+// ── Auth Header ───────────────────────────────────────────────────────────────
+function authHeader() {
+  if (!adminCreds) return {};
+  const encoded = btoa(`${adminCreds.username}:${adminCreds.password}`);
+  return { 'Authorization': `Basic ${encoded}` };
+}
+
+// ── API helper ────────────────────────────────────────────────────────────────
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...authHeader(), ...(options.headers || {}) },
+  });
+  if (res.status === 401) {
+    showLoginModal();
+    throw new Error('Unauthorized');
+  }
+  return res;
+}
+
+// ── Modal helpers ─────────────────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function showLoginModal() {
+  openModal('loginModal');
+  document.getElementById('loginUser').focus();
+}
+
+// ── Login ─────────────────────────────────────────────────────────────────────
+async function tryLogin(username, password) {
+  const errEl = document.getElementById('loginError');
+  errEl.classList.add('hidden');
+
+  try {
+    const res = await fetch('/admin/stocks', {
+      headers: { 'Authorization': 'Basic ' + btoa(`${username}:${password}`) }
+    });
+    if (res.status === 401) {
+      errEl.textContent = 'Invalid username or password.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    adminCreds = { username, password };
+    closeModal('loginModal');
+    document.getElementById('adminUserLabel').textContent = `Logged in as: ${username}`;
+    document.getElementById('logoutBtn').classList.remove('hidden');
+    const data = await res.json();
+    allStocks = data;
+    renderTable(allStocks);
+  } catch (e) {
+    errEl.textContent = 'Connection error. Is the server running?';
+    errEl.classList.remove('hidden');
+  }
+}
+
+// ── Load Table ────────────────────────────────────────────────────────────────
+async function loadAdminStocks() {
+  try {
+    const res = await apiFetch('/admin/stocks');
+    if (!res.ok) return;
+    allStocks = await res.json();
+    document.getElementById('tableTitle').textContent = `All Stocks (${allStocks.length})`;
+    renderTable(allStocks);
+  } catch(e) {
+    if (e.message !== 'Unauthorized') showToast('Failed to load stocks: ' + e.message, 'error');
+  }
+}
+
+// ── Render Table ──────────────────────────────────────────────────────────────
+function renderTable(stocks) {
+  const tbody = document.getElementById('adminTableBody');
+  if (!stocks.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state" style="padding:2rem">
+      <h3>No stocks in database</h3>
+      <p>Use the Bulk Upload section above to import stocks.</p>
+    </div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = stocks.map(s => `
+    <tr>
+      <td class="symbol-cell">${s.symbol}</td>
+      <td>${s.company_name}</td>
+      <td>${s.sector || '—'}</td>
+      <td>${s.exchange || '—'}</td>
+      <td>${s.market_cap ? '₹' + Number(s.market_cap).toLocaleString('en-IN') : '—'}</td>
+      <td>${s.market_cap_category
+        ? `<span class="badge ${capBadge(s.market_cap_category)}">${s.market_cap_category}</span>`
+        : '—'}</td>
+      <td>${s.last_updated ? new Date(s.last_updated).toLocaleDateString('en-IN') : '—'}</td>
+      <td>
+        <div class="actions-cell">
+          <button class="btn btn-secondary btn-sm" onclick="openEditModal('${s.symbol}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${s.symbol}')">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function capBadge(cat) {
+  return { 'Large-cap':'badge-green', 'Mid-cap':'badge-amber', 'Small-cap':'badge-red' }[cat] || 'badge-blue';
+}
+
+// ── Table filter ──────────────────────────────────────────────────────────────
+document.getElementById('tableSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  const filtered = allStocks.filter(s =>
+    s.symbol.toLowerCase().includes(q) ||
+    s.company_name.toLowerCase().includes(q) ||
+    (s.sector||'').toLowerCase().includes(q)
+  );
+  renderTable(filtered);
+});
+
+// ── Add / Edit Stock Modal ────────────────────────────────────────────────────
+const FORM_FIELDS = [
+  'symbol','company_name','sector','industry','exchange','market_cap','market_cap_category',
+  'pe_ratio','pb_ratio','ev_ebitda','dividend_yield',
+  'roe','roce','net_profit_margin','operating_profit_margin','inventory_turnover','debtor_days',
+  'debt_to_equity','interest_coverage','current_ratio','free_cash_flow',
+  'promoter_holding','promoter_pledging','fii_holding','dii_holding','public_float',
+  'sales_growth_3yr','sales_growth_5yr','profit_growth_3yr','profit_growth_5yr','eps_growth_yoy',
+  'moat_description','corporate_governance_notes','govt_policy_exposure',
+];
+
+function clearForm() {
+  FORM_FIELDS.forEach(f => {
+    const el = document.getElementById(`f_${f}`);
+    if (el) el.value = '';
+  });
+}
+
+function populateForm(stock) {
+  FORM_FIELDS.forEach(f => {
+    const el = document.getElementById(`f_${f}`);
+    if (!el) return;
+    const val = stock[f];
+    el.value = (val !== null && val !== undefined) ? val : '';
+  });
+}
+
+function getFormData() {
+  const data = {};
+  FORM_FIELDS.forEach(f => {
+    const el = document.getElementById(`f_${f}`);
+    if (!el) return;
+    const raw = el.value.trim();
+    if (raw === '') {
+      data[f] = null;
+    } else if (el.type === 'number') {
+      data[f] = parseFloat(raw);
+    } else {
+      data[f] = raw;
+    }
+  });
+  return data;
+}
+
+function openAddModal() {
+  clearForm();
+  document.getElementById('stockModalTitle').textContent = 'Add Stock';
+  document.getElementById('f_symbol').removeAttribute('readonly');
+  openModal('stockModal');
+  document.getElementById('f_symbol').focus();
+}
+
+function openEditModal(symbol) {
+  const stock = allStocks.find(s => s.symbol === symbol);
+  if (!stock) return;
+  clearForm();
+  populateForm(stock);
+  document.getElementById('stockModalTitle').textContent = `Edit — ${symbol}`;
+  document.getElementById('f_symbol').setAttribute('readonly', 'true');
+  openModal('stockModal');
+}
+
+document.getElementById('addStockBtn').addEventListener('click', openAddModal);
+document.getElementById('stockModalClose').addEventListener('click', () => closeModal('stockModal'));
+document.getElementById('stockModalCancel').addEventListener('click', () => closeModal('stockModal'));
+
+document.getElementById('stockFormSubmit').addEventListener('click', async () => {
+  const data = getFormData();
+  if (!data.symbol || !data.company_name) {
+    showToast('Symbol and Company Name are required.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('stockFormSubmit');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  try {
+    const res = await apiFetch('/admin/stocks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Save failed');
+    }
+    showToast(`Stock "${data.symbol}" saved successfully.`, 'success');
+    closeModal('stockModal');
+    await loadAdminStocks();
+  } catch(e) {
+    if (e.message !== 'Unauthorized') showToast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Stock';
+  }
+});
+
+// Close modal on overlay click
+document.getElementById('stockModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('stockModal')) closeModal('stockModal');
+});
+
+// ── Delete Stock ──────────────────────────────────────────────────────────────
+function openDeleteModal(symbol) {
+  deleteTarget = symbol;
+  document.getElementById('deleteSymbolLabel').textContent = symbol;
+  openModal('deleteModal');
+}
+
+document.getElementById('deleteModalClose').addEventListener('click', () => closeModal('deleteModal'));
+document.getElementById('deleteCancel').addEventListener('click', () => closeModal('deleteModal'));
+
+document.getElementById('deleteConfirm').addEventListener('click', async () => {
+  if (!deleteTarget) return;
+  const btn = document.getElementById('deleteConfirm');
+  btn.disabled = true;
+
+  try {
+    const res = await apiFetch(`/admin/stocks/${encodeURIComponent(deleteTarget)}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Delete failed');
+    }
+    showToast(`"${deleteTarget}" deleted.`, 'success');
+    closeModal('deleteModal');
+    deleteTarget = null;
+    await loadAdminStocks();
+  } catch(e) {
+    if (e.message !== 'Unauthorized') showToast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ── Bulk JSON Upload ──────────────────────────────────────────────────────────
+const uploadZone  = document.getElementById('uploadZone');
+const fileInput   = document.getElementById('jsonFileInput');
+const uploadResult = document.getElementById('uploadResult');
+
+uploadZone.addEventListener('click',   () => fileInput.click());
+uploadZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleUpload(file);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleUpload(fileInput.files[0]);
+});
+
+async function handleUpload(file) {
+  uploadResult.classList.add('hidden');
+
+  if (!file.name.endsWith('.json')) {
+    showToast('Please select a .json file.', 'error');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  uploadResult.innerHTML = '<div class="spinner" style="width:24px;height:24px;margin:0.5rem auto"></div>';
+  uploadResult.classList.remove('hidden');
+
+  try {
+    const res = await apiFetch('/admin/stocks/bulk-upload', {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      const errList = Array.isArray(data.detail?.errors)
+        ? data.detail.errors.map(e => `<li>${e}</li>`).join('')
+        : `<li>${JSON.stringify(data.detail)}</li>`;
+      uploadResult.innerHTML = `
+        <div class="card" style="border-color:var(--red)">
+          <p style="color:var(--red);font-weight:600">Upload failed</p>
+          <ul style="margin-top:0.5rem;font-size:0.82rem;color:var(--text-muted);padding-left:1.2rem">${errList}</ul>
+        </div>`;
+      return;
+    }
+
+    uploadResult.innerHTML = `
+      <div class="card" style="border-color:var(--green)">
+        <p style="color:var(--green);font-weight:600">✓ ${data.message}</p>
+        <p class="text-sm text-muted mt-sm">Created: ${data.created} &nbsp;|&nbsp; Updated: ${data.updated}</p>
+      </div>`;
+    showToast(data.message, 'success');
+    await loadAdminStocks();
+  } catch(e) {
+    if (e.message !== 'Unauthorized') {
+      uploadResult.innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+    }
+  } finally {
+    fileInput.value = '';
+  }
+}
+
+// ── Download Sample JSON ──────────────────────────────────────────────────────
+document.getElementById('downloadSampleBtn').addEventListener('click', () => {
+  const sample = [{
+    symbol: "EXAMPLE",
+    company_name: "Example Company Ltd",
+    sector: "Technology",
+    industry: "Software",
+    exchange: "NSE",
+    pe_ratio: 25.0,
+    pb_ratio: 3.5,
+    ev_ebitda: 15.0,
+    dividend_yield: 1.2,
+    roe: 18.0,
+    roce: 20.0,
+    net_profit_margin: 12.0,
+    operating_profit_margin: 22.0,
+    inventory_turnover: 5.0,
+    debtor_days: 35.0,
+    debt_to_equity: 0.3,
+    interest_coverage: 10.0,
+    current_ratio: 2.5,
+    free_cash_flow: 5000.0,
+    promoter_holding: 55.0,
+    promoter_pledging: 2.0,
+    fii_holding: 20.0,
+    dii_holding: 12.0,
+    public_float: 13.0,
+    sales_growth_3yr: 18.0,
+    sales_growth_5yr: 15.0,
+    profit_growth_3yr: 22.0,
+    profit_growth_5yr: 18.0,
+    eps_growth_yoy: 20.0,
+    market_cap: 50000.0,
+    market_cap_category: "Mid-cap",
+    moat_description: "Describe the competitive advantage here.",
+    corporate_governance_notes: "Governance observations here.",
+    govt_policy_exposure: "Policy risks and benefits here."
+  }];
+
+  const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'stocklens_sample.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Sample JSON downloaded.', 'info');
+});
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  adminCreds = null;
+  document.getElementById('adminUserLabel').textContent = '';
+  document.getElementById('logoutBtn').classList.add('hidden');
+  document.getElementById('adminTableBody').innerHTML =
+    `<tr><td colspan="8"><div class="spinner"></div></td></tr>`;
+  showLoginModal();
+});
+
+// ── Login form submit ─────────────────────────────────────────────────────────
+document.getElementById('loginSubmitBtn').addEventListener('click', () => {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  if (!u || !p) return;
+  tryLogin(u, p);
+});
+
+['loginUser','loginPass'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('loginSubmitBtn').click();
+  });
+});
+
+// Close delete modal on overlay click
+document.getElementById('deleteModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('deleteModal')) closeModal('deleteModal');
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+// Login modal shown by default (already has 'open' class in HTML)
+// After login, loadAdminStocks() is called automatically
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('loginUser').focus();
+});
+</script>
+</body>
+</html>
